@@ -135,9 +135,7 @@ export interface GiroOpcion {
 }
 
 export interface ConfigRegistroRecargas {
-  montoMinimo: number;
   giros: GiroOpcion[];
-  cuentas: Pick<CuentaBancaria, "id" | "banco" | "titular" | "cuenta" | "clabe">[];
 }
 
 export interface RegistroRecargasPayload {
@@ -147,7 +145,6 @@ export interface RegistroRecargasPayload {
   nombreNegocio: string;
   giro: string;
   giroOtro?: string;
-  comprobanteUrl: string;
 }
 
 export interface RegistroRecargasResumen {
@@ -175,11 +172,8 @@ export interface HistorialRegistroItem {
 export interface RegistroRecargasDetalle extends RegistroRecargasResumen {
   email: string;
   telefono: string;
-  comprobante: string;
-  montoValidado: string | null;
   observacion: string | null;
   usuarioPlataforma: string | null;
   credencialesEnviadasAt: string | null;
-  montoMinimo: number;
   historial: HistorialRegistroItem[];
 }

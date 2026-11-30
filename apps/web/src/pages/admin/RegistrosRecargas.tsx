@@ -9,6 +9,7 @@ import {
   ESTADO_REGISTRO_COLOR,
   ESTADO_REGISTRO_LABEL,
   ESTADOS_REGISTRO_ORDEN,
+  ESTADOS_REGISTRO_PAGO,
   masde24h,
   puedeVerRecargas,
   timeAgo,
@@ -50,8 +51,12 @@ export function AdminRegistrosRecargas() {
     : todos;
 
   const conteo = Object.fromEntries(
-    ESTADOS_REGISTRO_ORDEN.map((e) => [e, filtrados.filter((r) => r.estado === e).length])
+    [...ESTADOS_REGISTRO_ORDEN, ...ESTADOS_REGISTRO_PAGO].map((e) => [e, filtrados.filter((r) => r.estado === e).length])
   ) as Record<EstadoRegistro, number>;
+  const tabs = [
+    ...ESTADOS_REGISTRO_ORDEN,
+    ...ESTADOS_REGISTRO_PAGO.filter((e) => todos.some((r) => r.estado === e)),
+  ];
 
   const visibles = filtrados.filter((r) => r.estado === tabActual);
   const totalPaginas = Math.max(1, Math.ceil(visibles.length / POR_PAGINA));
@@ -74,7 +79,7 @@ export function AdminRegistrosRecargas() {
       </div>
 
       <div className="flex gap-1 overflow-x-auto pb-1 mb-6 scrollbar-none">
-        {ESTADOS_REGISTRO_ORDEN.map((estado) => (
+        {tabs.map((estado) => (
           <button
             key={estado}
             onClick={() => { setTabActual(estado); setPagina(1); }}

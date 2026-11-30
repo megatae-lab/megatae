@@ -10,6 +10,9 @@
 >
 > 2026-11-17: módulo de recargas **implementado** (base de datos, formulario
 > público y panel admin). La sección 17 describe lo que está en el código.
+>
+> 2026-11-23: el registro de recargas queda **sin cobro** por ahora (solo
+> registro + envío de accesos); el pago pasa a una fase posterior.
 
 ## 1. Diagrama de sistema
 
@@ -26,7 +29,7 @@
     /v1/eSIM-{Att|Movistar|Bait}            Landings por compañía
     /v1/eSIM-{Att|Movistar|Bait}/comprar    Compra con branding de compañía
     /conocenos, /vende-recargas, /registro  Páginas informativas
-    /registro-negocio          (módulo recargas) Alta de negocio + transferencia
+    /registro-negocio          (módulo recargas) Alta de negocio para recargas
   Panel admin (JWT)
     /admin/login, /admin, /admin/solicitudes, /admin/solicitudes/:id,
     /admin/configuracion, /admin/reportes
@@ -414,53 +417,41 @@ escribe `RealSiredAdapter` y se cambia solo esa línea.
 - [ ] Webhook de prod apuntando a la URL real de la API.
 - [ ] Eventos suscritos: `checkout.session.completed`, `checkout.session.expired`, `charge.dispute.created`.
 
-## 17. Módulo: Registro de negocios para recargas (implementado 2026-11-17)
+## 17. Módulo: Registro de negocios para recargas
+
+> **Alcance actual (2026-11-23): sin cobro.** El negocio se registra y mesa de
+> control le envía usuario y contraseña. El pago por transferencia (comprobante,
+> depósito mínimo, cuentas propias) se diseñó e implementó el 2026-11-17 y se
+> retiró del flujo el 2026-11-23 a petición de Edgar; se agregará en una fase
+> posterior (ver "Fase de pago" al final de esta sección).
 
 ### Objetivo
 
 Que un negocio (tiendita, papelería, farmacia) se registre desde "Vende
-recargas" para usar la plataforma de recargas de MEGATAE. El negocio paga por
-transferencia, mesa de control valida el pago, da de alta al negocio en la
-plataforma de recargas (paso manual, fuera de este sistema) y le envía por
-correo su usuario y contraseña. Mismo patrón que la eSIM: donde la eSIM entrega
-QR + DN, aquí se entrega usuario + contraseña.
+recargas" para usar la plataforma de recargas de MEGATAE. Mesa de control lo da
+de alta en la plataforma de recargas (paso manual, fuera de este sistema) y le
+envía por correo su usuario y contraseña desde el panel.
 
-### Decisiones de producto (confirmadas por Edgar, 2026-11-16)
+### Decisiones de producto (Edgar)
 
-- **Solo transferencia bancaria.** Stripe no aplica a este módulo.
-- **Depósito mínimo de $500 MXN.** El negocio puede depositar más; mesa de
-  control verifica en el comprobante que el monto sea igual o mayor al mínimo.
-- **Cuentas bancarias distintas a las de la eSIM.**
-- **Contraseña genérica.** La plataforma de recargas obliga a cambiarla en el
-  primer inicio de sesión.
+- **Sin pago por ahora** (2026-11-23). Solo registro + envío de accesos.
 - **Datos del formulario:** nombre completo, correo, número telefónico, nombre
-  del negocio y giro, más el comprobante de pago.
+  del negocio y giro.
 - **Giro con lista de opciones** (tienda de abarrotes, farmacia, papelería,
   etc.), con "Otro" + texto libre para lo que no esté en la lista.
+- **Contraseña genérica.** La plataforma de recargas obliga a cambiarla en el
+  primer inicio de sesión.
 
 ### Decisiones técnicas
 
 - **Tabla propia (`RegistroRecargas`), no se reutiliza `Solicitud`.** `Solicitud`
-  exige compañía, plan y LADA, que aquí no existen; mezclarlas ensuciaría la cola
-  y los reportes de la eSIM.
+  exige compañía, plan y LADA, que aquí no existen.
 - **La contraseña no se guarda en la base de datos.** El admin la captura, viaja
-  solo en el correo y se descarta. Se guarda únicamente el usuario. Aunque sea
-  genérica, guardarla no aporta nada (si el negocio la pierde, se restablece en
-  la plataforma de recargas y se envía otra) y sí agrega riesgo. Tampoco se
-  escribe en logs: el endpoint no registra el body y los errores de validación
-  no repiten valores.
-- **El monto mínimo vive en la API** (`MONTO_MINIMO_REGISTRO_RECARGAS`, default
-  500) y el frontend lo lee de un endpoint de configuración. Así se cambia sin
-  recompilar la web.
-- **El monto real lo captura el admin al validar** (`montoValidado`). El cliente
-  no declara monto; el backend rechaza validar si `montoValidado` es menor al
-  mínimo. Sirve también para reportes de ingresos.
-- **Cuentas bancarias separadas con un campo `destino`** en la tabla existente,
-  en vez de una tabla nueva: se reutiliza toda la configuración del admin
-  (crear, editar, activar, reordenar) filtrando por destino.
-- **Permisos validados en el backend desde el inicio** (a diferencia del hueco 2
-  de la sección 14): middleware `requireRol("PRO", "RECARGAS")` en todas las
-  rutas admin del módulo.
+  solo en el correo y se descarta; se guarda únicamente el usuario. Si el negocio
+  la pierde, se restablece en la plataforma de recargas. Tampoco se escribe en
+  logs: el endpoint no registra el body y los errores no repiten valores.
+- **Permisos validados en el backend** (a diferencia del hueco 2 de la sección
+  14): `requireRol("PRO", "RECARGAS")` en todas las rutas admin del módulo.
 - **Giro como catálogo en código, no como enum de Postgres.** La lista vive en
   `apps/api/src/lib/giros.ts`; la columna guarda la clave (`FARMACIA`, etc.) y
   la API la valida. El formulario recibe la lista de la API, así que agregar una
@@ -470,187 +461,175 @@ QR + DN, aquí se entrega usuario + contraseña.
   `OTRO`, se exige `giroOtro` (texto, mín. 3 caracteres).
 - **Folio con prefijo `RR-`** (mismo generador que el `MT-` de eSIM, con el
   prefijo como parámetro).
-- **El correo de credenciales se envía dentro de la transacción** que cambia el
-  estado: si Resend falla, se hace rollback y el registro sigue en
-  `PAGO_VALIDADO` para reintentar (la API responde 502). El update está
-  condicionado al estado, así que un doble clic no manda dos correos.
-- **El comprobante debe venir del bucket propio** (`R2_PUBLIC_URL`); la API
-  rechaza URLs de otros sitios.
+- **El correo de accesos se envía dentro de la transacción** que cambia el
+  estado: si Resend falla, se hace rollback y el registro sigue en `RECIBIDO`
+  para reintentar (la API responde 502). El update está condicionado al estado,
+  así que un doble clic no manda dos correos.
+- **Lo que se conserva para la fase de pago** (sin uso hoy): columnas
+  `comprobante` y `montoValidado` (nullable), estados `REVISION_PAGO`,
+  `PAGO_RECHAZADO` y `PAGO_VALIDADO` en el enum, y la columna `destino` en
+  `CuentaBancaria` (todas las cuentas son `ESIM`; el checkout de eSIM filtra
+  por `destino = ESIM`).
 
 ### Modelo de datos
 
 ```prisma
-enum DestinoCuenta { ESIM RECARGAS }
-
+enum DestinoCuenta  { ESIM RECARGAS }
 enum EstadoRegistro {
   RECIBIDO
-  REVISION_PAGO
-  PAGO_RECHAZADO
-  PAGO_VALIDADO
+  REVISION_PAGO          // reservado (fase de pago)
+  PAGO_RECHAZADO         // reservado (fase de pago)
+  PAGO_VALIDADO          // reservado (fase de pago)
   CREDENCIALES_ENVIADAS
   CANCELADO
 }
 
 model CuentaBancaria {
-  // ... campos existentes sin cambios ...
-  destino DestinoCuenta @default(ESIM)   // las cuentas actuales quedan como ESIM
+  // ... campos existentes ...
+  destino DestinoCuenta @default(ESIM)
 }
 
 model RegistroRecargas {
-  id                     Int            @id @default(autoincrement()) // solo rutas admin
-  publicCode             String         @unique  // folio público "RR-XXXXXXXXXX"
+  id                     Int            @id @default(autoincrement())
+  publicCode             String         @unique  // "RR-XXXXXXXXXX"
   nombreCompleto         String
   email                  String
-  telefono               String
+  telefono               String                  // solo dígitos
   nombreNegocio          String
-  giro                   String                  // clave de GIROS_NEGOCIO (lib/giros.ts)
+  giro                   String                  // clave de GIROS_NEGOCIO
   giroOtro               String?                 // solo si giro = "OTRO"
-  comprobante            String                  // URL en R2, requerido
-  montoValidado          Decimal?       @db.Decimal(10, 2) // capturado por el admin al validar
+  comprobante            String?                 // reservado (fase de pago)
+  montoValidado          Decimal?                // reservado (fase de pago)
   estado                 EstadoRegistro @default(RECIBIDO)
-  observacion            String?
+  observacion            String?                 // motivo de cancelación
   usuarioPlataforma      String?                 // usuario entregado; la contraseña NO se guarda
   credencialesEnviadasAt DateTime?
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
   historial              HistorialRegistroRecargas[]
-
   @@index([estado])
 }
 
 model HistorialRegistroRecargas {
-  id             Int              @id @default(autoincrement())
-  registroId     Int
-  registro       RegistroRecargas @relation(fields: [registroId], references: [id])
-  estadoAnterior EstadoRegistro
-  estadoNuevo    EstadoRegistro
-  adminId        Int?
-  admin          Admin?           @relation(fields: [adminId], references: [id])
-  observacion    String?
-  createdAt      DateTime         @default(now())
-
+  id, registroId, estadoAnterior, estadoNuevo, adminId?, observacion?, createdAt
   @@index([registroId])
 }
 ```
 
-Una sola migración (`20261117120000_add_registro_recargas`), sin backfill: `destino` tiene
-default y las tablas nuevas empiezan vacías.
+Migraciones del módulo, ambas sin backfill:
+
+1. `20261117120000_add_registro_recargas`: enums, columna `destino`, tablas.
+2. `20261123120000_registro_recargas_sin_pago`: `comprobante` pasa a nullable.
 
 ### Máquina de estados
 
 ```
-RECIBIDO        → REVISION_PAGO
-REVISION_PAGO   → PAGO_VALIDADO (exige montoValidado ≥ mínimo) | PAGO_RECHAZADO
-PAGO_RECHAZADO  → CANCELADO
-PAGO_VALIDADO   → CREDENCIALES_ENVIADAS   (solo vía POST /:id/credenciales)
+RECIBIDO → CREDENCIALES_ENVIADAS   (solo vía POST /:id/credenciales)
+RECIBIDO → CANCELADO               (PATCH /:id/estado; duplicados, datos falsos)
 CREDENCIALES_ENVIADAS, CANCELADO: estados finales
 ```
 
-Mapa propio `TRANSICIONES_REGISTRO` en `lib/transitions.ts`, mismo mecanismo
-que la eSIM (422 ante transición no listada).
+Mapa `TRANSICIONES_REGISTRO` en `lib/transitions.ts`; cualquier otra transición
+responde 422. Cancelar no envía correo al negocio.
 
 ### Flujo
 
-1. El negocio llega a `/registro-negocio` desde el botón de "Vende recargas".
-2. Llena sus datos; ve el monto mínimo y las cuentas con destino `RECARGAS`
-   (con botón de copiar CLABE); sube el comprobante a R2 con presigned URL.
+1. El negocio llega a `/registro-negocio` desde el botón de "Vende recargas"
+   (en esa página el Navbar trata la sección como "Vende recargas":
+   `SECTION_ALIASES` en `lib/routes.ts`).
+2. Llena sus datos y acepta el aviso de privacidad.
 3. `POST /api/registros-recargas` crea el registro en `RECIBIDO`. Correos:
    confirmación al negocio y aviso a los admins.
 4. Pantalla de confirmación con folio `RR-...`.
-5. Mesa de control (PRO o RECARGAS) lo toma de la cola, compara el comprobante
-   con el mínimo, captura `montoValidado` y valida, o rechaza con observación.
-6. Mesa de control da de alta al negocio en la plataforma de recargas (manual).
-7. Captura usuario + contraseña genérica en el detalle; se envía el correo de
-   credenciales y el registro pasa a `CREDENCIALES_ENVIADAS`.
+5. Mesa de control (PRO o RECARGAS) lo abre desde la cola, lo da de alta en la
+   plataforma de recargas, captura usuario + contraseña genérica y confirma.
+6. Se envía el correo de accesos y el registro pasa a `CREDENCIALES_ENVIADAS`.
 
 ### Endpoints
 
-Públicos (rate limit 20 / 15 min, igual que solicitudes):
+Públicos (rate limit 20 / 15 min):
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | /api/registros-recargas/config | `{ montoMinimo, giros, cuentas }` — catálogo de giros activos y solo cuentas activas con destino RECARGAS |
-| POST | /api/registros-recargas/presigned-url | URL firmada para el comprobante |
+| GET | /api/registros-recargas/config | `{ giros }` — catálogo de giros activos |
 | POST | /api/registros-recargas | Crea el registro; teléfono se normaliza a dígitos y correo a minúsculas |
 
 Admin (JWT + `requireRol("PRO", "RECARGAS")`):
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | /api/admin/registros-recargas?estado=X | Cola filtrada por estado (incluye `giroEtiqueta`) |
-| GET | /api/admin/registros-recargas/:id | Detalle con comprobante, `montoMinimo`, `giroEtiqueta` e historial |
-| PATCH | /api/admin/registros-recargas/:id/estado | `{ estado, observacion?, montoValidado? }` |
+| GET | /api/admin/registros-recargas?estado=X | Cola (incluye `giroEtiqueta`) |
+| GET | /api/admin/registros-recargas/:id | Detalle con `giroEtiqueta` e historial |
+| PATCH | /api/admin/registros-recargas/:id/estado | `{ estadoNuevo: "CANCELADO", observacion? }` |
 | POST | /api/admin/registros-recargas/:id/credenciales | `{ usuario, contrasena }` — envía correo, guarda solo `usuario` |
 
-Cambio a endpoints existentes:
-
-| Ruta | Cambio |
-|---|---|
-| GET /api/cuentas-bancarias | Filtra `destino = ESIM` (hoy regresa todas las activas) |
-| GET /api/admin/cuentas-bancarias | Acepta `?destino=ESIM|RECARGAS` |
-| POST, PATCH /api/admin/cuentas-bancarias | Aceptan `destino` |
-| POST /api/admin/cuentas-bancarias/reorder | Reordena dentro de un mismo destino |
+Cambios a endpoints existentes: `GET /api/cuentas-bancarias` filtra
+`destino = ESIM`; las rutas admin de cuentas aceptan `destino` (default `ESIM`).
 
 ### Correos
 
 | Template | Destinatario | Cuándo |
 |---|---|---|
-| RegistroRecargasRecibido | Negocio | Al crear el registro, con folio |
+| RegistroRecargasRecibido | Negocio | Al crear el registro, con folio y pasos siguientes |
 | NuevoRegistroRecargas | Admins (`NOTIFICACION_NUEVA_ORDEN_EMAILS`) | Al crear el registro, con liga al detalle |
-| RegistroRecargasRechazado | Negocio | `→ PAGO_RECHAZADO`, con observación |
-| CredencialesRecargas | Negocio | Al enviar credenciales: usuario, contraseña genérica, liga a la plataforma (`PLATAFORMA_RECARGAS_URL`) y aviso de que debe cambiarla al entrar |
+| CredencialesRecargas | Negocio | Al enviar accesos: usuario, contraseña genérica, liga a la plataforma (`PLATAFORMA_RECARGAS_URL`) y aviso de cambio en el primer inicio |
 
 ### Frontend
 
 - `pages/recargas/RegistroNegocio.tsx`: formulario (giro como `<select>` con
-  campo "¿Cuál?" si se elige Otro), monto mínimo, cuentas con botón de copiar,
-  upload del comprobante, aceptación del aviso de privacidad y confirmación con
-  folio en la misma página. Ruta `/registro-negocio` en `App.tsx`.
-- `HeroRecargas.tsx`: los dos banners de la página "Vende recargas" ahora tienen
-  texto ("Registra tu negocio") y llevan a `/registro-negocio` (antes estaban
-  vacíos).
-- `pages/admin/RegistrosRecargas.tsx`: cola con tabs por estado, contador,
-  buscador (nombre, negocio o folio), paginación e indicador de más de 24 h.
-- `pages/admin/RegistroRecargasDetalle.tsx`: datos, historial, comprobante con
-  mínimo esperado; acciones por estado (iniciar revisión, capturar monto y
-  validar, rechazar con motivo, cancelar, capturar usuario + contraseña con
-  botón "Generar" y confirmación antes de enviar).
-- `pages/admin/registrosRecargasUi.ts`: etiquetas, colores y helpers comunes.
+  campo "¿Cuál?" si se elige Otro), aviso de privacidad y confirmación con folio.
+- `HeroRecargas.tsx`: los banners de "Vende recargas" dicen "Registra tu
+  negocio" y llevan a `/registro-negocio`.
+- `pages/admin/RegistrosRecargas.tsx`: cola con pestañas Nuevos / Accesos
+  enviados / Cancelados (las de pago solo aparecen si hay registros en esos
+  estados), buscador, paginación e indicador de más de 24 h.
+- `pages/admin/RegistroRecargasDetalle.tsx`: datos, historial y acciones:
+  capturar usuario + contraseña (botón "Generar", confirmación antes de enviar)
+  o cancelar con motivo opcional.
 - `AdminLayout`: entrada "Registros de recargas" visible para PRO y RECARGAS.
-- `Configuracion.tsx`, pestaña de cuentas: siempre visible. Selector
-  eSIM / Registro de recargas; la opción eSIM solo aparece si
-  `VITE_TRANSFERENCIA_HABILITADA=true`.
+- Configuración → Cuentas bancarias: sin cambios visibles (solo cuentas de eSIM).
 
-### Variables de entorno nuevas (API)
+### Variables de entorno (API)
 
-- `MONTO_MINIMO_REGISTRO_RECARGAS` (default 500)
-- `PLATAFORMA_RECARGAS_URL` (liga que va en el correo de credenciales)
+- `PLATAFORMA_RECARGAS_URL`: liga que va en el correo de accesos.
 
-### Fuera de alcance de esta iteración
+### Fase de pago (pendiente)
 
-- Reporte Excel de registros (se puede agregar después reutilizando `reportes.ts`).
-- Cancelación automática a 24 h de un pago rechazado (mismo hueco 1 que la eSIM;
-  si se resuelve con un job, debe cubrir ambos módulos).
+Para cuando el registro cobre por transferencia. Lo que ya existe en BD está
+listado en "Decisiones técnicas". Diseño acordado el 2026-11-16 (puede cambiar):
+
+- Depósito mínimo $500 MXN configurable por variable de entorno; mesa de control
+  captura el monto real al validar y la API no deja validar por debajo.
+- Cuentas bancarias propias de recargas (`destino = RECARGAS`) con selector en
+  Configuración.
+- Comprobante con presigned URL a R2 (carpeta propia), validando que la URL sea
+  del bucket.
+- Estados `RECIBIDO → REVISION_PAGO → PAGO_VALIDADO | PAGO_RECHAZADO`; las
+  credenciales se envían desde `PAGO_VALIDADO`; correo de rechazo con motivo.
+- La implementación del 2026-11-17 (commit `feat(recargas)`) tiene todo esto
+  hecho y probado; sirve como base para recuperarlo.
+
+### Fuera de alcance
+
+- Reporte Excel de registros.
 - Integración automática con la plataforma de recargas para crear el usuario.
 
-### Cómo se probó (2026-11-17)
+### Cómo se probó (2026-11-23)
 
-- Las 8 migraciones aplicadas en orden sobre PostgreSQL 17 limpio.
-- Prueba end-to-end de la API (42 casos): validaciones del formulario, permisos
-  (GENERAL recibe 403), máquina de estados, monto menor al mínimo, rollback
-  cuando falla el correo de credenciales, doble clic concurrente (un solo
-  correo), contraseña ausente en todas las tablas y en el log, rechazo con
-  correo, cuentas por destino sin cruzarse con el checkout de eSIM.
-- Recorrido en navegador (Chrome) del formulario y del panel completo con los
-  roles RECARGAS, GENERAL y PRO.
-- Suite existente del webhook de Stripe (4 pruebas) en verde; `tsc --noEmit`
-  limpio en `apps/api` y `apps/web`; `vite build` correcto.
+- Las 9 migraciones aplicadas en orden sobre PostgreSQL 17 limpio.
+- Prueba end-to-end de la API (35 casos): validaciones, registro sin
+  comprobante, correos sin mención de pago, permisos (GENERAL recibe 403),
+  transiciones no permitidas, rollback cuando falla el correo, doble clic (un
+  solo correo), contraseña ausente en todas las tablas y en el log, cancelación
+  con historial y sin correo.
+- Recorrido en navegador (Chrome) del formulario y del panel con RECARGAS y PRO.
+- Suite del webhook de Stripe (4 pruebas) en verde; `tsc --noEmit` limpio en
+  `apps/api` y `apps/web`; `vite build` correcto.
 
 ### Complejidad
 
-**Baja-media.** Reutiliza R2, Resend, la cola por estado y la configuración de
-cuentas. Lo nuevo y delicado es solo el manejo de la contraseña (no persistirla,
-no loggearla) y el filtro de cuentas por destino sin romper el checkout de eSIM.
+**Baja.** Reutiliza Resend y el patrón de cola por estado. Lo delicado es solo
+el manejo de la contraseña (no persistirla, no loggearla).
 
 ## Cambios respecto a la versión anterior
 
@@ -670,3 +649,6 @@ no loggearla) y el filtro de cuentas por destino sin romper el checkout de eSIM.
   (sección 17); hueco 8 (ruta `/registro-negocio` inexistente).
 - 2026-11-17: módulo de recargas implementado; giro como catálogo; hueco 8
   resuelto.
+- 2026-11-23: registro de recargas sin cobro (se retiran comprobante, monto
+  mínimo, cuentas de recargas y correo de rechazo del flujo); migración
+  `registro_recargas_sin_pago`.

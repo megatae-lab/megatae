@@ -42,9 +42,10 @@ enum DestinoCuenta {
   RECARGAS
 }
 
-// Flujo del registro de negocios para la plataforma de recargas. Más corto
-// que el de eSIM: no hay activación en sistema de compañía ni QR, se
-// entregan usuario + contraseña genérica.
+// Flujo del registro de negocios para la plataforma de recargas.
+// Hoy (sin cobro) solo se usan RECIBIDO → CREDENCIALES_ENVIADAS | CANCELADO.
+// REVISION_PAGO, PAGO_RECHAZADO y PAGO_VALIDADO quedan reservados para
+// cuando se agregue el pago por transferencia (docs/ARCHITECTURE.md §17).
 enum EstadoRegistro {
   RECIBIDO
   REVISION_PAGO
@@ -174,8 +175,8 @@ model RegistroRecargas {
   giro                   String
   // Solo cuando giro = "OTRO".
   giroOtro               String?
-  comprobante            String
-  // Capturado por mesa de control al validar; debe ser >= monto mínimo.
+  // Reservados para el pago por transferencia (fase posterior). Hoy null.
+  comprobante            String?
   montoValidado          Decimal?                    @db.Decimal(10, 2)
   estado                 EstadoRegistro              @default(RECIBIDO)
   observacion            String?

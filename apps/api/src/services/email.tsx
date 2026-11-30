@@ -7,7 +7,6 @@ import { RecordatorioActivacion } from "../emails/RecordatorioActivacion.js";
 import { FueraDeHorario } from "../emails/FueraDeHorario.js";
 import { NuevaOrden } from "../emails/NuevaOrden.js";
 import { RegistroRecargasRecibido } from "../emails/recargas/RegistroRecargasRecibido.js";
-import { RegistroRecargasRechazado } from "../emails/recargas/RegistroRecargasRechazado.js";
 import { CredencialesRecargas } from "../emails/recargas/CredencialesRecargas.js";
 import { NuevoRegistroRecargas } from "../emails/recargas/NuevoRegistroRecargas.js";
 
@@ -174,22 +173,6 @@ export async function sendRegistroRecargasRecibido(opts: {
   });
 }
 
-export async function sendRegistroRecargasRechazado(opts: {
-  folio: string;
-  to: string;
-  nombre: string;
-  observacion: string;
-  montoMinimo: string;
-}) {
-  const html = await render(<RegistroRecargasRechazado {...opts} logoUrl={logoUrl} />);
-  await resend.emails.send({
-    from: FROM,
-    to: opts.to,
-    subject: "Tu comprobante de pago no pudo ser verificado — Registro de recargas",
-    html,
-  });
-}
-
 // A diferencia del resto, este envío se espera (await) dentro de la
 // transacción que cambia el estado: si el correo falla, el registro no
 // avanza y el admin ve el error para reintentar. Resend responde con
@@ -225,8 +208,6 @@ export async function sendNuevoRegistroRecargas(opts: {
   telefono: string;
   nombreNegocio: string;
   giro: string;
-  montoMinimo: string;
-  comprobanteUrl: string;
 }) {
   const to = destinatariosNuevaOrden();
   if (to.length === 0) return;

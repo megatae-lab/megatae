@@ -1,18 +1,20 @@
 import { Router } from "express";
 import { z } from "zod";
-import { EstadoRegistro, Prisma } from "@prisma/client";
+import { EstadoRegistro } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { transicionRegistroValida } from "../../lib/transitions.js";
 import { etiquetaGiro } from "../../lib/giros.js";
-import { montoMinimoRegistro, formatMonto } from "../../lib/recargas.js";
 import { requireRol } from "../../middleware/auth.js";
 import type { AuthRequest } from "../../middleware/auth.js";
-import { sendRegistroRecargasRechazado, sendCredencialesRecargas } from "../../services/email.js";
+import { sendCredencialesRecargas } from "../../services/email.js";
 import { logger } from "../../lib/logger.js";
 
 // Panel de registros de negocios para recargas. A diferencia de las rutas de
 // eSIM, el rol se valida aquí en el backend (solo PRO y RECARGAS), no solo
 // en el frontend: este módulo entrega credenciales de acceso.
+//
+// Flujo actual (sin cobro): RECIBIDO → CREDENCIALES_ENVIADAS, o RECIBIDO →
+// CANCELADO (duplicados, datos falsos, etc.).
 export const adminRegistrosRecargasRouter = Router();
 adminRegistrosRecargasRouter.use(requireRol("PRO", "RECARGAS"));
 
@@ -83,46 +85,27 @@ adminRegistrosRecargasRouter.get("/:id", async (req, res, next) => {
     });
     if (!registro) throw new HttpError(404, "Registro no encontrado");
 
-    res.json({
-      ...registro,
-      giroEtiqueta: etiquetaGiro(registro.giro, registro.giroOtro),
-      montoMinimo: montoMinimoRegistro(),
-    });
+    res.json({ ...registro, giroEtiqueta: etiquetaGiro(registro.giro, registro.giroOtro) });
   } catch (err) {
     handleError(err, res, next);
   }
 });
 
 // PATCH /api/admin/registros-recargas/:id/estado
+// Hoy solo permite cancelar un registro nuevo; el mapa de transiciones vive
+// en lib/transitions.ts.
 const transicionSchema = z.object({
   estadoNuevo: z.nativeEnum(EstadoRegistro),
   observacion: z.string().trim().max(500).optional(),
-  montoValidado: z.number().positive().max(1_000_000).optional(),
 });
 
 adminRegistrosRecargasRouter.patch("/:id/estado", async (req: AuthRequest, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const { estadoNuevo, observacion, montoValidado } = transicionSchema.parse(req.body);
-    const minimo = montoMinimoRegistro();
+    const { estadoNuevo, observacion } = transicionSchema.parse(req.body);
 
-    if (estadoNuevo === "PAGO_RECHAZADO" && !observacion) {
-      throw new HttpError(422, "La observación es requerida para rechazar el pago");
-    }
-    if (estadoNuevo === "PAGO_VALIDADO") {
-      if (montoValidado === undefined) {
-        throw new HttpError(422, "Captura el monto del comprobante para validar el pago");
-      }
-      if (montoValidado < minimo) {
-        throw new HttpError(422, `El monto es menor al mínimo de $${formatMonto(minimo)} MXN — rechaza el pago`);
-      }
-    }
-
-    const registro = await prisma.$transaction(async (tx) => {
-      const actual = await tx.registroRecargas.findUnique({
-        where: { id },
-        select: { estado: true, email: true, nombreCompleto: true, publicCode: true },
-      });
+    await prisma.$transaction(async (tx) => {
+      const actual = await tx.registroRecargas.findUnique({ where: { id }, select: { estado: true } });
       if (!actual) throw new HttpError(404, "Registro no encontrado");
       if (!transicionRegistroValida(actual.estado, estadoNuevo)) {
         throw new HttpError(422, `No se puede pasar de ${actual.estado} a ${estadoNuevo}`);
@@ -132,11 +115,7 @@ adminRegistrosRecargasRouter.patch("/:id/estado", async (req: AuthRequest, res, 
       // lectura y aquí, count = 0 y no se pisa su cambio.
       const { count } = await tx.registroRecargas.updateMany({
         where: { id, estado: actual.estado },
-        data: {
-          estado: estadoNuevo,
-          ...(observacion ? { observacion } : {}),
-          ...(estadoNuevo === "PAGO_VALIDADO" ? { montoValidado: new Prisma.Decimal(montoValidado!) } : {}),
-        },
+        data: { estado: estadoNuevo, ...(observacion ? { observacion } : {}) },
       });
       if (count === 0) throw new HttpError(409, "El registro cambió mientras lo editabas. Recarga la página.");
 
@@ -146,23 +125,10 @@ adminRegistrosRecargasRouter.patch("/:id/estado", async (req: AuthRequest, res, 
           estadoAnterior: actual.estado,
           estadoNuevo,
           adminId: req.admin!.id,
-          observacion:
-            observacion ??
-            (estadoNuevo === "PAGO_VALIDADO" ? `Monto validado: $${formatMonto(montoValidado!)} MXN` : null),
+          observacion: observacion ?? null,
         },
       });
-      return actual;
     });
-
-    if (estadoNuevo === "PAGO_RECHAZADO") {
-      sendRegistroRecargasRechazado({
-        folio: registro.publicCode,
-        to: registro.email,
-        nombre: registro.nombreCompleto,
-        observacion: observacion!,
-        montoMinimo: formatMonto(minimo),
-      }).catch((err) => console.error("Error enviando correo RegistroRecargasRechazado:", err));
-    }
 
     res.json({ ok: true });
   } catch (err) {
@@ -184,8 +150,8 @@ adminRegistrosRecargasRouter.post("/:id/credenciales", async (req: AuthRequest, 
     const { usuario, contrasena } = credencialesSchema.parse(req.body);
 
     // El correo se envía dentro de la transacción: si Resend falla, se hace
-    // rollback y el registro se queda en PAGO_VALIDADO para reintentar. El
-    // update condicionado evita enviar dos veces si el admin da doble clic.
+    // rollback y el registro se queda en RECIBIDO para reintentar. El update
+    // condicionado evita enviar dos veces si el admin da doble clic.
     await prisma.$transaction(
       async (tx) => {
         const registro = await tx.registroRecargas.findUnique({
@@ -193,12 +159,12 @@ adminRegistrosRecargasRouter.post("/:id/credenciales", async (req: AuthRequest, 
           select: { estado: true, email: true, nombreCompleto: true, nombreNegocio: true, publicCode: true },
         });
         if (!registro) throw new HttpError(404, "Registro no encontrado");
-        if (registro.estado !== "PAGO_VALIDADO") {
-          throw new HttpError(422, "Solo se pueden enviar credenciales con el pago validado");
+        if (registro.estado !== "RECIBIDO") {
+          throw new HttpError(422, "Solo se pueden enviar credenciales a un registro nuevo");
         }
 
         const { count } = await tx.registroRecargas.updateMany({
-          where: { id, estado: "PAGO_VALIDADO" },
+          where: { id, estado: "RECIBIDO" },
           data: {
             estado: "CREDENCIALES_ENVIADAS",
             usuarioPlataforma: usuario,
@@ -210,7 +176,7 @@ adminRegistrosRecargasRouter.post("/:id/credenciales", async (req: AuthRequest, 
         await tx.historialRegistroRecargas.create({
           data: {
             registroId: id,
-            estadoAnterior: "PAGO_VALIDADO",
+            estadoAnterior: "RECIBIDO",
             estadoNuevo: "CREDENCIALES_ENVIADAS",
             adminId: req.admin!.id,
             observacion: `Usuario enviado: ${usuario}`,

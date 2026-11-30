@@ -5,84 +5,100 @@ interface Advantage {
 }
 
 const advantages: Advantage[] = [
-    {
-        id: "ingresos",
-        icon: "/assets/icon-billetera.png",
-        title: "Genera ingresos extras",
-    },
-    {
-        id: "companias",
-        icon: "/assets/icon-telefono.png",
-        title: "Recargas de las principales compañías",
-    },
-    {
-        id: "seguro",
-        icon: "/assets/icon-linea.png",
-        title: "Plataforma segura y confiable",
-    },
-    {
-        id: "rapido",
-        icon: "/assets/icon-mano.png",
-        title: "Servicio rápido y fácil de ofrecer",
-    },
-    {
-        id: "horario",
-        icon: "/assets/icon-tiempo.png",
-        title: "El horario mas extenso del mercado",
-    },
-    {
-        id: "clientes",
-        icon: "/assets/icon-estrellas.png",
-        title: "Atrae más clientes",
-    },
+    { id: "comision", icon: "/assets/icon-billetera.png", title: "Comisión Real" },
+    { id: "atencion", icon: "/assets/icon-reloj.png", title: "Atención rápida y confiable" },
+    { id: "app", icon: "/assets/icon-seguro.png", title: "App segura y fácil de usar" },
+    { id: "companias", icon: "/assets/icon-telefono.png", title: "Recargas de todas las compañías" },
 ];
+
+const destacada: Advantage = {
+    id: "clientes",
+    icon: "/assets/icon-mano.png",
+    title: "Atrae clientes a tu negocio y vende más",
+};
+
+// Clases literales para que Tailwind las detecte (no admite nombres armados).
+const posiciones = [
+    "sm:col-start-1 sm:row-start-1",
+    "sm:col-start-2 sm:row-start-1",
+    "sm:col-start-1 sm:row-start-2",
+    "sm:col-start-2 sm:row-start-2",
+];
+
+const irARegistro =() => (window.location.href = "/registro-negocio");
 
 export function AdvantagesSection() {
     return (
         <section className="relative overflow-hidden bg-[url('/assets/fondo-banner-2.png')] bg-cover bg-center">
-            {/* Overlay azul */}
-            <div className="absolute inset-0" />
-
-            <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-10 px-6 py-12 sm:px-10 lg:flex-row lg:items-center lg:gap-16 lg:py-16">
-                {/* Grid de ventajas */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:flex-1">
-                    {advantages.map((item) => (
-                        <div
+            <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-10 px-6 py-12 sm:px-10 lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:py-16">
+                {/* Ventajas: 4 recuadros en 2x2 + uno destacado a la derecha */}
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_1fr_1.25fr] sm:items-center lg:max-w-3xl lg:flex-1">
+                    {advantages.map((item, i) => (
+                        <AdvantageTile
                             key={item.id}
-                            className="flex flex-col  hover:bg-white/10 border-sky-400 items-center justify-center gap-3 rounded-lg border px-3 py-6 text-center sm:gap-4 sm:px-4 sm:py-8"
-                        >
-                            <img
-                                src={item.icon}
-                                alt={item.title}
-                                className="h-16 w-16 object-contain sm:h-16 sm:w-16"
-                            />
-                            <p className="text-xs font-medium leading-snug text-white sm:text-sm">
-                                {item.title}
-                            </p>
-                        </div>
+                            item={item}
+                            className={posiciones[i]}
+                        />
                     ))}
+                    <AdvantageTile
+                        item={destacada}
+                        destacada
+                        className="col-span-2 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1"
+                    />
                 </div>
 
                 {/* Texto y CTA */}
-                <div className="flex flex-col items-start gap-6 lg:w-95 lg:shrink-0">
-                    <h2 className="text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
-                        Descubre las <br className="hidden sm:block" />
-                        <span className="block">ventajas de</span>
-                        <span className="block">vender recargar</span>
+                <div className="flex flex-col items-center gap-6 text-center lg:items-end lg:text-right">
+                    <h2 className="font-light leading-tight tracking-wide text-white">
+                        <span className="block text-2xl sm:text-3xl">Descubre las</span>
+                        <span className="block text-4xl sm:text-5xl lg:text-6xl">ventajas de</span>
+                        <span className="block text-4xl sm:text-5xl lg:text-6xl">vender recargas</span>
                     </h2>
 
                     <button
-                        onClick={() => (window.location.href = "/registro-negocio")}
+                        onClick={irARegistro}
                         type="button"
-                        className="rounded-lg bg-[#0A1F44] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#0A1F44]/80 sm:text-base"
+                        className="rounded-md bg-[#0A1F44] px-6 py-2.5 text-sm font-semibold tracking-wide text-white transition hover:bg-[#0A1F44]/80 sm:text-base"
                     >
                         Me interesa
                     </button>
                 </div>
             </div>
-            <CtaBanner text="" />
 
+            <CtaBanner text="Quiero vender recargas electrónicas" />
         </section>
+    );
+}
+
+function AdvantageTile({
+    item,
+    destacada = false,
+    className = "",
+}: {
+    item: Advantage;
+    destacada?: boolean;
+    className?: string;
+}) {
+    return (
+        <div
+            className={`flex flex-col items-center justify-center gap-3 rounded-sm border-2 border-white/40 bg-white/5 px-3 text-center backdrop-blur-[2px] transition hover:bg-white/10 ${
+                destacada ? "py-8 sm:py-10" : "h-40 sm:h-44"
+            } ${className}`}
+        >
+            <img
+                src={item.icon}
+                alt=""
+                aria-hidden="true"
+                className={`object-contain ${destacada ? "h-20 w-20" : "h-14 w-14"}`}
+            />
+            <p
+                className={`leading-snug text-white ${
+                    destacada ? "text-base sm:text-lg" : "text-sm sm:text-base"
+                }`}
+            >
+                {item.title}
+            </p>
+        </div>
     );
 }
 
@@ -90,12 +106,11 @@ function CtaBanner({ text }: { text: string }) {
     return (
         <div className="relative z-10 bg-brand py-2 text-center">
             <button
-                onClick={() => (window.location.href = "/registro-negocio")}
-                className="text-white text-sm font-medium underline underline-offset-2 hover:text-white/80 transition-colors"
+                onClick={irARegistro}
+                className="text-sm font-medium text-white underline underline-offset-2 transition-colors hover:text-white/80"
             >
                 {text}
             </button>
         </div>
     );
 }
-

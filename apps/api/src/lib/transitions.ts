@@ -18,13 +18,15 @@ export function transicionValida(
   return TRANSICIONES_VALIDAS[actual].includes(nuevo);
 }
 
-// Registro de negocios para recargas. PAGO_VALIDADO → CREDENCIALES_ENVIADAS
-// no está aquí a propósito: solo ocurre vía POST /:id/credenciales, que es el
-// único lugar donde se envía el correo con usuario y contraseña.
+// Registro de negocios para recargas (sin cobro por ahora). RECIBIDO →
+// CREDENCIALES_ENVIADAS no está aquí a propósito: solo ocurre vía
+// POST /:id/credenciales, el único lugar donde se envía el correo con
+// usuario y contraseña. Los estados de pago quedan sin transiciones hasta
+// que se implemente el cobro.
 export const TRANSICIONES_REGISTRO: Record<EstadoRegistro, EstadoRegistro[]> = {
-  RECIBIDO: ["REVISION_PAGO"],
-  REVISION_PAGO: ["PAGO_VALIDADO", "PAGO_RECHAZADO"],
-  PAGO_RECHAZADO: ["CANCELADO"],
+  RECIBIDO: ["CANCELADO"],
+  REVISION_PAGO: [],
+  PAGO_RECHAZADO: [],
   PAGO_VALIDADO: [],
   CREDENCIALES_ENVIADAS: [],
   CANCELADO: [],

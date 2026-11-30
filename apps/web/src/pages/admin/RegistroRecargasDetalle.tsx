@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, ExternalLink, Eye, EyeOff, KeyRound, Loader, Wand2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, Loader, Wand2 } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { getAdminUser } from "../../lib/auth.js";
 import type { EstadoRegistro, HistorialRegistroItem, RegistroRecargasDetalle } from "../../types.js";
@@ -12,7 +12,8 @@ import {
   puedeVerRecargas,
 } from "./registrosRecargasUi.js";
 
-// Detalle de un registro de negocio para recargas. La contraseña que captura
+// Detalle de un registro de negocio para recargas (sin cobro por ahora: del
+// estado Nuevo se envían accesos o se cancela). La contraseña que captura
 // el admin solo vive en el estado de este componente: se manda a la API una
 // vez, la API la incluye en el correo y la descarta. Nunca se vuelve a
 // mostrar (no hay de dónde leerla).
@@ -22,13 +23,9 @@ const ESTADO_SINGULAR: Record<EstadoRegistro, string> = {
   REVISION_PAGO: "En revisión",
   PAGO_RECHAZADO: "Pago rechazado",
   PAGO_VALIDADO: "Pago validado",
-  CREDENCIALES_ENVIADAS: "Credenciales enviadas",
+  CREDENCIALES_ENVIADAS: "Accesos enviados",
   CANCELADO: "Cancelado",
 };
-
-function money(n: number | string) {
-  return `$${Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 })} MXN`;
-}
 
 export function AdminRegistroRecargasDetalle() {
   const { id } = useParams<{ id: string }>();
@@ -85,7 +82,7 @@ export function AdminRegistroRecargasDetalle() {
             <span className="text-white/30 font-normal text-lg font-mono">{r.publicCode}</span>
           </h1>
           <p className="text-white/40 text-sm mt-0.5">
-            {r.giroEtiqueta} · Transferencia · {fmtDate(r.createdAt)}
+            {r.giroEtiqueta} · {fmtDate(r.createdAt)}
           </p>
         </div>
         <span className={`text-sm font-medium px-3 py-1 rounded-full border ${ESTADO_REGISTRO_COLOR[r.estado]}`}>
@@ -101,9 +98,8 @@ export function AdminRegistroRecargasDetalle() {
             <Row label="Teléfono" value={r.telefono} />
             <Row label="Negocio" value={r.nombreNegocio} />
             <Row label="Giro" value={r.giroEtiqueta} />
-            {r.montoValidado && <Row label="Monto validado" value={money(r.montoValidado)} />}
             {r.usuarioPlataforma && <Row label="Usuario entregado" value={r.usuarioPlataforma} />}
-            {r.credencialesEnviadasAt && <Row label="Credenciales enviadas" value={fmtDate(r.credencialesEnviadasAt)} />}
+            {r.credencialesEnviadasAt && <Row label="Accesos enviados" value={fmtDate(r.credencialesEnviadasAt)} />}
             {r.observacion && <Row label="Observación" value={r.observacion} highlight />}
           </Card>
 
@@ -121,7 +117,6 @@ export function AdminRegistroRecargasDetalle() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-4">
-          <Comprobante r={r} />
           <Acciones r={r} />
         </div>
       </div>
@@ -129,55 +124,20 @@ export function AdminRegistroRecargasDetalle() {
   );
 }
 
-function Comprobante({ r }: { r: RegistroRecargasDetalle }) {
-  const [imgError, setImgError] = useState(false);
-  return (
-    <Card title="Comprobante de pago">
-      <div className="bg-navy-950/60 rounded-lg overflow-hidden mb-3">
-        {!imgError ? (
-          <a href={r.comprobante} target="_blank" rel="noopener noreferrer" title="Abrir en pestaña nueva">
-            <img
-              src={r.comprobante}
-              alt="Comprobante"
-              className="w-full object-contain max-h-72 hover:opacity-90 transition-opacity"
-              onError={() => setImgError(true)}
-            />
-          </a>
-        ) : (
-          <a
-            href={r.comprobante}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 py-10 text-brand-light text-sm hover:underline"
-          >
-            <ExternalLink className="w-4 h-4" />
-            Ver comprobante
-          </a>
-        )}
-      </div>
-      <div className="bg-brand/10 border border-brand/20 rounded-lg px-3 py-2 text-center">
-        <p className="text-white/50 text-xs">Depósito mínimo</p>
-        <p className="text-white font-black text-2xl">{money(r.montoMinimo)}</p>
-        <p className="text-white/40 text-xs">El comprobante debe ser igual o mayor</p>
-      </div>
-    </Card>
-  );
-}
-
 function Acciones({ r }: { r: RegistroRecargasDetalle }) {
   const qc = useQueryClient();
-  const [monto, setMonto] = useState("");
-  const [rechazando, setRechazando] = useState(false);
-  const [observacion, setObservacion] = useState("");
+  const [cancelando, setCancelando] = useState(false);
+  const [motivo, setMotivo] = useState("");
 
-  const transicion = useMutation({
-    mutationFn: (data: { estadoNuevo: EstadoRegistro; observacion?: string; montoValidado?: number }) =>
-      api.admin.registrosRecargas.transicion(r.id, data),
+  const cancelar = useMutation({
+    mutationFn: () =>
+      api.admin.registrosRecargas.transicion(r.id, {
+        estadoNuevo: "CANCELADO",
+        observacion: motivo.trim() || undefined,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "registros-recargas"] });
-      setRechazando(false);
-      setObservacion("");
-      setMonto("");
+      setCancelando(false);
     },
   });
 
@@ -194,99 +154,69 @@ function Acciones({ r }: { r: RegistroRecargasDetalle }) {
     );
   }
 
-  const montoNum = Number(monto);
-  const montoValido = monto.trim() !== "" && Number.isFinite(montoNum) && montoNum > 0;
-  const bajoMinimo = montoValido && montoNum < r.montoMinimo;
-  const pending = transicion.isPending;
+  if (r.estado !== "RECIBIDO") {
+    // Estados de pago (reservados para cuando el registro cobre).
+    return (
+      <Card title="Acciones">
+        <p className="text-white/50 text-sm">Este registro está en un estado de pago que aún no se maneja desde el panel.</p>
+      </Card>
+    );
+  }
 
   return (
     <Card title="Acciones">
-      {transicion.error && (
-        <p className="text-red-400 text-sm mb-3 bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">
-          {transicion.error.message}
-        </p>
-      )}
-
-      {masde24h(r.updatedAt) && (
+      {masde24h(r.createdAt) && (
         <div className="flex items-start gap-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-3 py-2.5 mb-3">
           <AlertCircle className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
-          <p className="text-yellow-300 text-xs leading-relaxed">Lleva más de 24 horas sin moverse.</p>
+          <p className="text-yellow-300 text-xs leading-relaxed">Lleva más de 24 horas esperando sus accesos.</p>
         </div>
       )}
 
-      {r.estado === "RECIBIDO" && (
-        <ActionButton label="Iniciar revisión" color="bg-brand hover:bg-brand-dark" loading={pending}
-          onClick={() => transicion.mutate({ estadoNuevo: "REVISION_PAGO" })} />
-      )}
-
-      {r.estado === "REVISION_PAGO" && !rechazando && (
+      {!cancelando ? (
+        <>
+          <EnviarCredenciales r={r} />
+          <button
+            onClick={() => setCancelando(true)}
+            className="w-full mt-3 text-white/40 hover:text-red-300 text-xs transition-colors"
+          >
+            Cancelar registro (duplicado, datos falsos…)
+          </button>
+        </>
+      ) : (
         <div className="flex flex-col gap-3">
-          <div>
-            <p className="text-white/40 text-xs mb-1.5">Monto que muestra el comprobante (MXN)</p>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={monto}
-              onChange={(e) => setMonto(e.target.value)}
-              placeholder={`Mínimo ${r.montoMinimo}`}
-              className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-white text-sm focus:outline-none transition-colors ${
-                bajoMinimo ? "border-red-500" : "border-white/20 focus:border-brand"
-              }`}
-            />
-            {bajoMinimo && (
-              <p className="text-red-400 text-xs mt-1">Es menor al mínimo de {money(r.montoMinimo)}. Rechaza el pago.</p>
-            )}
-          </div>
-          <ActionButton label="Validar pago" color="bg-green-600 hover:bg-green-700" loading={pending}
-            disabled={!montoValido || bajoMinimo}
-            onClick={() => transicion.mutate({ estadoNuevo: "PAGO_VALIDADO", montoValidado: montoNum })} />
-          <ActionButton label="Rechazar pago" color="bg-red-600 hover:bg-red-700" loading={false}
-            disabled={pending}
-            onClick={() => {
-              setRechazando(true);
-              if (bajoMinimo) setObservacion(`El comprobante es por ${money(montoNum)} y el depósito mínimo es de ${money(r.montoMinimo)}.`);
-            }} />
-        </div>
-      )}
-
-      {r.estado === "REVISION_PAGO" && rechazando && (
-        <div className="flex flex-col gap-3">
-          <p className="text-white/50 text-xs">El negocio recibirá un correo con este motivo.</p>
+          <p className="text-white/50 text-xs">El registro se cancela sin avisar al negocio. Esta acción no se puede deshacer.</p>
           <textarea
-            value={observacion}
-            onChange={(e) => setObservacion(e.target.value)}
-            rows={3}
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            rows={2}
             maxLength={500}
-            placeholder="Motivo del rechazo (ej: monto menor al mínimo, comprobante ilegible…)"
+            placeholder="Motivo (opcional, solo lo ve el equipo)"
             className="w-full bg-navy-900 border border-white/20 rounded-lg px-3 py-2.5 text-white text-sm resize-none focus:outline-none focus:border-brand"
           />
+          {cancelar.error && (
+            <p className="text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">
+              {cancelar.error.message}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
-              onClick={() => { setRechazando(false); setObservacion(""); }}
+              onClick={() => { setCancelando(false); setMotivo(""); }}
+              disabled={cancelar.isPending}
               className="flex-1 border border-white/20 text-white/70 hover:text-white py-2 rounded-lg text-sm transition-colors"
             >
               Volver
             </button>
             <button
-              disabled={!observacion.trim() || pending}
-              onClick={() => transicion.mutate({ estadoNuevo: "PAGO_RECHAZADO", observacion: observacion.trim() })}
+              onClick={() => cancelar.mutate()}
+              disabled={cancelar.isPending}
               className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm transition-colors flex items-center justify-center gap-1.5"
             >
-              {pending && <Loader className="w-3.5 h-3.5 animate-spin" />}
-              Confirmar rechazo
+              {cancelar.isPending && <Loader className="w-3.5 h-3.5 animate-spin" />}
+              Cancelar registro
             </button>
           </div>
         </div>
       )}
-
-      {r.estado === "PAGO_RECHAZADO" && (
-        <ActionButton label="Cancelar registro" color="bg-white/10 hover:bg-white/20 text-white/70" loading={pending}
-          onClick={() => transicion.mutate({ estadoNuevo: "CANCELADO" })} />
-      )}
-
-      {r.estado === "PAGO_VALIDADO" && <EnviarCredenciales r={r} />}
     </Card>
   );
 }

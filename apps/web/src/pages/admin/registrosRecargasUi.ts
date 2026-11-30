@@ -3,12 +3,14 @@ import type { EstadoRegistro } from "../../types.js";
 // Etiquetas y colores compartidos entre la cola y el detalle de registros de
 // recargas (mismo lenguaje visual que la cola de eSIM).
 
+// Los estados de pago no se usan mientras el registro no cobre; se dejan
+// etiquetados por si existen registros antiguos en esos estados.
 export const ESTADO_REGISTRO_LABEL: Record<EstadoRegistro, string> = {
   RECIBIDO: "Nuevos",
   REVISION_PAGO: "En revisión",
   PAGO_RECHAZADO: "Rechazados",
   PAGO_VALIDADO: "Pago validado",
-  CREDENCIALES_ENVIADAS: "Credenciales enviadas",
+  CREDENCIALES_ENVIADAS: "Accesos enviados",
   CANCELADO: "Cancelados",
 };
 
@@ -21,14 +23,11 @@ export const ESTADO_REGISTRO_COLOR: Record<EstadoRegistro, string> = {
   CANCELADO: "bg-white/5 text-white/30 border-white/10",
 };
 
-export const ESTADOS_REGISTRO_ORDEN: EstadoRegistro[] = [
-  "RECIBIDO",
-  "REVISION_PAGO",
-  "PAGO_RECHAZADO",
-  "PAGO_VALIDADO",
-  "CREDENCIALES_ENVIADAS",
-  "CANCELADO",
-];
+// Pestañas que siempre se muestran en la cola (flujo actual, sin cobro).
+export const ESTADOS_REGISTRO_ORDEN: EstadoRegistro[] = ["RECIBIDO", "CREDENCIALES_ENVIADAS", "CANCELADO"];
+
+// Estados de pago: solo aparecen como pestaña si hay registros en ellos.
+export const ESTADOS_REGISTRO_PAGO: EstadoRegistro[] = ["REVISION_PAGO", "PAGO_RECHAZADO", "PAGO_VALIDADO"];
 
 export const ROLES_RECARGAS = ["PRO", "RECARGAS"] as const;
 
