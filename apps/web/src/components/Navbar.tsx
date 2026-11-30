@@ -32,8 +32,8 @@ export function Navbar() {
           </Link>
           <div className="hidden sm:flex h-16 items-center gap-2.5 px-3">
             <SocialLink href="https://www.facebook.com/megataeglobal?locale=es_LA" label="Facebook" icon={<IconFacebook />} />
-            <SocialLink href="#" label="Instagram" icon={<IconInstagram />} />
-            <SocialLink href="#" label="TikTok" icon={<IconTikTok />} />
+            <SocialLink href="https://www.instagram.com/megataeglobal/" label="Instagram" icon={<IconInstagram />} />
+            <SocialLink href="https://www.tiktok.com/@megataeglobal" label="TikTok" icon={<IconTikTok />} />
           </div>
         </div>
 
@@ -125,8 +125,8 @@ export function Navbar() {
           <div className="mt-auto flex flex-col gap-4">
             <div className="flex items-center justify-center gap-4 pt-5 border-t border-white/10">
               <SocialLink href="https://www.facebook.com/megataeglobal?locale=es_LA" label="Facebook" icon={<IconFacebook />} />
-              <SocialLink href="#" label="Instagram" icon={<IconInstagram />} />
-              <SocialLink href="#" label="TikTok" icon={<IconTikTok />} />
+              <SocialLink href="https://www.instagram.com/megataeglobal/" label="Instagram" icon={<IconInstagram />} />
+              <SocialLink href="https://www.tiktok.com/@megataeglobal" label="TikTok" icon={<IconTikTok />} />
             </div>
           </div>
         </div>
