@@ -225,3 +225,37 @@ Arreglado con dos cambios en `POST /api/solicitudes/stripe/checkout`:
 Probado manualmente end-to-end contra la BD local: crear checkout → cancelar
 → verificar `CANCELADA` con `HistorialEstado` correcto → confirmar
 idempotencia (cancelar dos veces, o con un token que no existe, no truena).
+
+## Módulo: Registro de negocios para recargas
+
+**2026-11-17:** implementado con pago por transferencia.
+**2026-11-23:** por decisión de Edgar, el flujo queda **sin cobro** por ahora:
+el negocio se registra y mesa de control le envía sus accesos. El pago se
+agregará después. Diseño completo en `docs/ARCHITECTURE.md`, sección 17.
+
+Decisiones tomadas (no volver a preguntar):
+
+- Sin pago en esta fase. Se conservan en BD (sin uso) las columnas y estados de
+  pago y la columna `destino` de cuentas, para la fase de pago.
+- Datos: nombre completo, correo, teléfono, nombre del negocio y giro.
+- Giro como lista de opciones (catálogo en `apps/api/src/lib/giros.ts`) con
+  "Otro" + texto libre.
+- Contraseña genérica (la plataforma de recargas obliga a cambiarla al primer
+  inicio). No se guarda en la BD ni en logs: solo viaja en el correo.
+- Solo PRO y RECARGAS atienden estos registros, validado en el backend.
+- Del estado "Nuevo" se envían accesos o se cancela (sin correo al negocio).
+
+Para desplegar:
+
+1. Agregar en Railway `PLATAFORMA_RECARGAS_URL=<liga a la plataforma de recargas>`.
+   (`MONTO_MINIMO_REGISTRO_RECARGAS` ya no se usa; si se agregó, se puede borrar.)
+2. El deploy corre las migraciones `20261117120000_add_registro_recargas` y
+   `20261123120000_registro_recargas_sin_pago` (sin backfill).
+3. Confirmar que existe al menos un admin con rol `RECARGAS` (o usar el PRO).
+
+Pendientes:
+
+- Fase de pago (ver ARCHITECTURE §17, "Fase de pago").
+- Reporte Excel de registros de recargas.
+- Bug visual previo, no relacionado: nombres de admin con acentos o ñ se ven
+  mal en el menú (decodificación del JWT con `atob`).

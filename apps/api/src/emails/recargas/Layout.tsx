@@ -13,7 +13,6 @@ export const colors = {
   text: "#4a5568",
   muted: "#718096",
   blue: "#1f66e6",
-  red: "#dc2626",
   green: "#16a34a",
 };
 

@@ -195,7 +195,7 @@ export const api = {
         adminRequest(`/admin/registros-recargas/${id}`),
       transicion: (
         id: number,
-        data: { estadoNuevo: EstadoRegistro; observacion?: string; montoValidado?: number }
+        data: { estadoNuevo: EstadoRegistro; observacion?: string }
       ): Promise<{ ok: boolean }> =>
         adminRequest(`/admin/registros-recargas/${id}/estado`, {
           method: "PATCH",
@@ -231,12 +231,6 @@ export const api = {
   },
   registrosRecargas: {
     config: (): Promise<ConfigRegistroRecargas> => request("/registros-recargas/config"),
-    presignedUrl: (contentType: string): Promise<{ uploadUrl: string; publicUrl: string }> =>
-      request("/registros-recargas/presigned-url", {
-        method: "POST",
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ contentType }),
-      }),
     create: (payload: RegistroRecargasPayload): Promise<{ ok: boolean; publicCode: string }> =>
       request("/registros-recargas", {
         method: "POST",

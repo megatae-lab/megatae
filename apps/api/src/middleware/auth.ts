@@ -46,6 +46,10 @@ export function requirePro(
   next();
 }
 
+// Autorización por lista de roles. A diferencia del resto del panel (donde
+// la restricción por rol vive solo en el frontend, ver hueco 2 en
+// docs/ARCHITECTURE.md), el módulo de recargas la valida aquí porque maneja
+// credenciales de clientes.
 export function requireRol(...roles: AdminPayload["rol"][]) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.admin || !roles.includes(req.admin.rol)) {

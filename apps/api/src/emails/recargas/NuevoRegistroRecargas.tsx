@@ -1,4 +1,4 @@
-import { Html, Head, Body, Container, Text, Preview, Button, Link } from "@react-email/components";
+import { Html, Head, Body, Container, Text, Preview, Button } from "@react-email/components";
 
 // Alerta interna para el equipo (no la ve el negocio). Mismo formato sobrio
 // que NuevaOrden.tsx.
@@ -9,8 +9,6 @@ interface Props {
   telefono: string;
   nombreNegocio: string;
   giro: string;
-  montoMinimo: string;
-  comprobanteUrl: string;
   adminUrl?: string;
 }
 
@@ -24,7 +22,6 @@ export function NuevoRegistroRecargas(p: Props) {
     ["Contacto", p.nombreCompleto],
     ["Correo", p.email],
     ["Teléfono", p.telefono],
-    ["Depósito mínimo", `$${p.montoMinimo} MXN`],
   ];
 
   return (
@@ -39,7 +36,7 @@ export function NuevoRegistroRecargas(p: Props) {
               Nuevo registro para vender recargas
             </Text>
             <Text style={{ color: "#475569", fontSize: 14, margin: "0 0 20px" }}>
-              Pago por transferencia. Hay que validar el comprobante y dar de alta al negocio.
+              Hay que dar de alta al negocio en la plataforma de recargas y enviarle sus accesos desde el panel.
             </Text>
 
             <table role="presentation" width="100%" style={{ borderCollapse: "collapse", fontSize: 14 }}>
@@ -52,10 +49,6 @@ export function NuevoRegistroRecargas(p: Props) {
                 ))}
               </tbody>
             </table>
-
-            <Text style={{ fontSize: 14, margin: "16px 0 0" }}>
-              <Link href={p.comprobanteUrl} style={{ color: "#1f66e6" }}>Ver comprobante de pago</Link>
-            </Text>
 
             {p.adminUrl ? (
               <Button
