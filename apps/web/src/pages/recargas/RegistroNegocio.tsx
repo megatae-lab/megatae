@@ -126,7 +126,8 @@ export function RegistroNegocio() {
                 hint="Aquí te llegarán tu usuario y contraseña" />
               <Input label="Número telefónico" type="tel" value={form.telefono}
                 onChange={(v) => set("telefono", v.replace(/[^\d\s()-]/g, ""))}
-                error={err("telefono")} autoComplete="tel" maxLength={16} placeholder="10 dígitos" />
+                error={err("telefono")} autoComplete="tel" maxLength={16} placeholder="10 dígitos" 
+                hint="Debe contar con WhatsApp"/>
               <div className="sm:col-span-2">
                 <Input label="Nombre del negocio" value={form.nombreNegocio} onChange={(v) => set("nombreNegocio", v)}
                   error={err("nombreNegocio")} autoComplete="organization" maxLength={120} />
