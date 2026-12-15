@@ -10,13 +10,13 @@ import { sendCredencialesRecargas } from "../../services/email.js";
 import { logger } from "../../lib/logger.js";
 
 // Panel de registros de negocios para recargas. A diferencia de las rutas de
-// eSIM, el rol se valida aquí en el backend (solo PRO y RECARGAS), no solo
+// eSIM, el rol se valida aquí en el backend (PRO, GENERAL y RECARGAS), no solo
 // en el frontend: este módulo entrega credenciales de acceso.
 //
 // Flujo actual (sin cobro): RECIBIDO → CREDENCIALES_ENVIADAS, o RECIBIDO →
 // CANCELADO (duplicados, datos falsos, etc.).
 export const adminRegistrosRecargasRouter = Router();
-adminRegistrosRecargasRouter.use(requireRol("PRO", "RECARGAS"));
+adminRegistrosRecargasRouter.use(requireRol("PRO", "GENERAL", "RECARGAS"));
 
 class HttpError extends Error {
   constructor(public status: number, message: string) {

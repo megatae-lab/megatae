@@ -1,6 +1,7 @@
 import { Outlet, NavLink, Navigate, useNavigate } from "react-router-dom";
 import { ListTodo, Settings, LogOut, FileDown, Store } from "lucide-react";
 import { getAdminUser, clearSession } from "../lib/auth.js";
+import { puedeVerRecargas } from "../pages/admin/registrosRecargasUi.js";
 
 export function AdminLayout() {
   const navigate = useNavigate();
@@ -40,7 +41,7 @@ export function AdminLayout() {
             Solicitudes
           </NavLink>
 
-          {(admin.rol === "PRO" || admin.rol === "RECARGAS") && (
+          {puedeVerRecargas(admin.rol) && (
             <NavLink
               to="/admin/registros-recargas"
               className={({ isActive }) =>

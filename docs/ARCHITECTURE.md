@@ -451,7 +451,7 @@ envía por correo su usuario y contraseña desde el panel.
   la pierde, se restablece en la plataforma de recargas. Tampoco se escribe en
   logs: el endpoint no registra el body y los errores no repiten valores.
 - **Permisos validados en el backend** (a diferencia del hueco 2 de la sección
-  14): `requireRol("PRO", "RECARGAS")` en todas las rutas admin del módulo.
+  14): `requireRol("PRO", "GENERAL", "RECARGAS")` en todas las rutas admin del módulo.
 - **Giro como catálogo en código, no como enum de Postgres.** La lista vive en
   `apps/api/src/lib/giros.ts`; la columna guarda la clave (`FARMACIA`, etc.) y
   la API la valida. El formulario recibe la lista de la API, así que agregar una
@@ -541,7 +541,7 @@ responde 422. Cancelar no envía correo al negocio.
 3. `POST /api/registros-recargas` crea el registro en `RECIBIDO`. Correos:
    confirmación al negocio y aviso a los admins.
 4. Pantalla de confirmación con folio `RR-...`.
-5. Mesa de control (PRO o RECARGAS) lo abre desde la cola, lo da de alta en la
+5. Mesa de control (PRO, GENERAL o RECARGAS) lo abre desde la cola, lo da de alta en la
    plataforma de recargas, captura usuario + contraseña genérica y confirma.
 6. Se envía el correo de accesos y el registro pasa a `CREDENCIALES_ENVIADAS`.
 
@@ -554,7 +554,7 @@ Públicos (rate limit 20 / 15 min):
 | GET | /api/registros-recargas/config | `{ giros }` — catálogo de giros activos |
 | POST | /api/registros-recargas | Crea el registro; teléfono se normaliza a dígitos y correo a minúsculas |
 
-Admin (JWT + `requireRol("PRO", "RECARGAS")`):
+Admin (JWT + `requireRol("PRO", "GENERAL", "RECARGAS")`):
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -586,7 +586,7 @@ Cambios a endpoints existentes: `GET /api/cuentas-bancarias` filtra
 - `pages/admin/RegistroRecargasDetalle.tsx`: datos, historial y acciones:
   capturar usuario + contraseña (botón "Generar", confirmación antes de enviar)
   o cancelar con motivo opcional.
-- `AdminLayout`: entrada "Registros de recargas" visible para PRO y RECARGAS.
+- `AdminLayout`: entrada "Registros de recargas" visible para PRO, GENERAL y RECARGAS.
 - Configuración → Cuentas bancarias: sin cambios visibles (solo cuentas de eSIM).
 
 ### Variables de entorno (API)
