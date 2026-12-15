@@ -242,7 +242,7 @@ Decisiones tomadas (no volver a preguntar):
   "Otro" + texto libre.
 - Contraseña genérica (la plataforma de recargas obliga a cambiarla al primer
   inicio). No se guarda en la BD ni en logs: solo viaja en el correo.
-- Solo PRO y RECARGAS atienden estos registros, validado en el backend.
+- Solo PRO, GENERAL y RECARGAS atienden estos registros, validado en el backend.
 - Del estado "Nuevo" se envían accesos o se cancela (sin correo al negocio).
 
 Para desplegar:

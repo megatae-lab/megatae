@@ -29,7 +29,7 @@ export const ESTADOS_REGISTRO_ORDEN: EstadoRegistro[] = ["RECIBIDO", "CREDENCIAL
 // Estados de pago: solo aparecen como pestaña si hay registros en ellos.
 export const ESTADOS_REGISTRO_PAGO: EstadoRegistro[] = ["REVISION_PAGO", "PAGO_RECHAZADO", "PAGO_VALIDADO"];
 
-export const ROLES_RECARGAS = ["PRO", "RECARGAS"] as const;
+export const ROLES_RECARGAS = ["PRO", "GENERAL", "RECARGAS"] as const;
 
 export function puedeVerRecargas(rol: string | undefined): boolean {
   return !!rol && (ROLES_RECARGAS as readonly string[]).includes(rol);
