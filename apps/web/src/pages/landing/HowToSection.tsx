@@ -1,3 +1,5 @@
+import { WHATSAPP_ESIM, whatsappUrl } from "../../lib/whatsapp.js";
+
 const STEPS = [
   {
     img: "/assets/icon-registro.png",
@@ -46,8 +48,9 @@ export function HowToSection() {
 
         <div className="mt-10">
           <a
-            href="#hero"
-            onClick={() => (window.location.href = "/comprar")}
+            href={whatsappUrl(WHATSAPP_ESIM, "Hola, me interesa activar una eSIM.")}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-block border-2 border-brand text-white hover:bg-brand font-bold px-8 py-3 rounded-full text-sm transition-colors"
           >
             Me interesa

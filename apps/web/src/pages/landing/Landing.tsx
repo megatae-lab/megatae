@@ -1,16 +1,17 @@
 // import { Hero } from "./Hero.js";
 import { PlanesSection } from "./PlanesSection.js";
-import { LeadMagnet } from "./LeadMagnet.js";
-import { HowToSection } from "./HowToSection.js";
+// import { LeadMagnet } from "./LeadMagnet.js";
+// import { HowToSection } from "./HowToSection.js";
 import { BenefitsSection } from "./BenefitsSection.js";
 import { DevicesSection } from "./DevicesSection.js";
 import { StoresSection } from "./StoresSection.js";
+import { abrirWhatsAppEsim } from "../../lib/whatsapp.js";
 
 function CtaBanner() {
   return (
     <div className="bg-brand py-2 text-center">
       <button
-        onClick={() => (window.location.href = "/comprar")}
+        onClick={() => abrirWhatsAppEsim()}
         className="text-white text-sm font-medium underline underline-offset-2 hover:text-white/80 transition-colors"
       >
         Activa tu eSIM con tu compañía favorita
@@ -24,8 +25,9 @@ export function Landing() {
     <>
       <DevicesSection />
       <PlanesSection />
-      <LeadMagnet />
-      <HowToSection />
+      {/* Ocultas por ahora; los componentes se conservan. */}
+      {/* <LeadMagnet /> */}
+      {/* <HowToSection /> */}
       <BenefitsSection />
       <CtaBanner />
       <StoresSection />
