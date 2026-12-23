@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader, CheckCircle2, Store } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { AvisoPrivacidadModal } from "../../components/AvisoPrivacidadModal.js";
+import { WhatsAppFlotante } from "./WhatsAppFlotante.js";
 
 // Registro de negocios para vender recargas con la plataforma de MEGATAE.
 // Por ahora sin cobro: el negocio deja sus datos y mesa de control le envía
@@ -95,7 +96,12 @@ export function RegistroNegocio() {
   }
 
   if (folio) {
-    return <Confirmacion folio={folio} email={form.email.trim()} nombreNegocio={form.nombreNegocio.trim()} />;
+    return (
+      <>
+        <Confirmacion folio={folio} email={form.email.trim()} nombreNegocio={form.nombreNegocio.trim()} />
+        <WhatsAppFlotante />
+      </>
+    );
   }
 
   return (
@@ -208,6 +214,7 @@ export function RegistroNegocio() {
       </div>
 
       <AvisoPrivacidadModal isOpen={showAviso} onClose={() => setShowAviso(false)} />
+      <WhatsAppFlotante />
     </section>
   );
 }

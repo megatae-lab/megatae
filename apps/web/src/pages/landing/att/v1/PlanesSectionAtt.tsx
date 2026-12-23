@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { abrirWhatsAppEsim, mensajePlan } from "../../../../lib/whatsapp.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../../lib/api";
 import type { Plan, CompaniaKey } from "../../../../types.js";
@@ -142,11 +142,10 @@ function MobileCarousel({ planes }: { planes: Plan[] }) {
 }
 
 function PlanCard({ plan }: { plan: Plan }) {
-    const navigate = useNavigate();
     const cfg = COMPANY_CFG[plan.compania];
 
     function goToComprar() {
-        navigate("/comprar", { state: { compania: plan.compania, planId: plan.id, descripcion: plan.descripcion } });
+        abrirWhatsAppEsim(mensajePlan(plan));
     }
 
     const features = (plan.descripcion ?? "").split("-").map((d) => d.trim()).filter(Boolean);
@@ -218,7 +217,7 @@ function PlanCard({ plan }: { plan: Plan }) {
                             </ul>
                         )}
                         <button
-                            onClick={goToComprar}
+                            onClick={(e) => { e.stopPropagation(); goToComprar(); }}
                             className="w-full mt-auto font-bold py-2 rounded-xl text-sm transition-all hover:opacity-90 active:scale-95"
                             style={{ backgroundColor: cfg.strongColor, color: cfg.textDark ? "#000" : "#fff" }}
                         >

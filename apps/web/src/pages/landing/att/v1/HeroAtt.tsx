@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { abrirWhatsAppEsim, mensajeEsim, mensajeFormulario } from "../../../../lib/whatsapp.js";
 import { AlertCircle } from "lucide-react";
 import { AvisoPrivacidadModal } from "../../../../components/AvisoPrivacidadModal";
 import type { HeroFormState } from "../../../../types";
 
 export function Hero() {
-    const navigate = useNavigate();
     const [form, setForm] = useState<HeroFormState>({
         nombre: "",
         email: "",
@@ -23,7 +22,7 @@ export function Hero() {
 
         if (Object.keys(next).length > 0) { setErrors(next); return; }
         setErrors({});
-        navigate("//v1/eSIM-Att/comprar", { state: form });
+        abrirWhatsAppEsim(mensajeFormulario(form.nombre, form.email, "ATT"));
     }
 
     return (
@@ -130,7 +129,7 @@ export function Hero() {
                 </div>
 
                 {/* Banner inferior */}
-                <CtaBanner text="Activa tu eSIM con tu compañía favorita" />
+                <CtaBanner text="Activa tu eSIM con tu compañía favorita" onClick={() => abrirWhatsAppEsim(mensajeEsim("ATT"))} />
             </section>
         </>
 
@@ -172,11 +171,11 @@ function FormField({
     );
 }
 
-function CtaBanner({ text }: { text: string }) {
+function CtaBanner({ text, onClick }: { text: string; onClick?: () => void }) {
     return (
         <div className="relative z-10 bg-brand py-2 text-center">
             <button
-                onClick={() => document.getElementById("hero")?.scrollIntoView({ behavior: "smooth" })}
+                onClick={onClick ?? (() => document.getElementById("hero")?.scrollIntoView({ behavior: "smooth" }))}
                 className="text-white text-sm font-medium underline underline-offset-2 hover:text-white/80 transition-colors"
             >
                 {text}

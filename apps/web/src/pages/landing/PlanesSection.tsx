@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { abrirWhatsAppEsim, mensajePlan } from "../../lib/whatsapp.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api.js";
 import type { Plan, CompaniaKey } from "../../types.js";
@@ -160,11 +160,12 @@ export function PlanesSection() {
 }
 
 function PlanCard({ plan }: { plan: Plan }) {
-  const navigate = useNavigate();
   const cfg = COMPANY_CFG[plan.compania];
 
+  // La compra en línea (/comprar) está fuera de la vista: el plan se pide por
+  // WhatsApp, con compañía y monto en el mensaje para que ventas lo identifique.
   function goToComprar() {
-    navigate("/comprar", { state: { compania: plan.compania, planId: plan.id, descripcion: plan.descripcion } });
+    abrirWhatsAppEsim(mensajePlan(plan));
   }
 
   const features = (plan.descripcion ?? "")
@@ -276,7 +277,11 @@ function PlanCard({ plan }: { plan: Plan }) {
 
 
         <button
-          onClick={goToComprar}
+          onClick={(e) => {
+            // La tarjeta completa también abre WhatsApp; sin esto se abrirían dos pestañas.
+            e.stopPropagation();
+            goToComprar();
+          }}
           className="pulse-cta relative overflow-hidden w-full mt-4 font-bold py-2.5 rounded-full text-sm transition-all hover:opacity-90 active:scale-95"
           style={
             {
